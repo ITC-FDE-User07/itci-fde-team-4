@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a18">
+  <title>Vastra Demo Hub</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Aptos", "Segoe UI", sans-serif;
+      color: #edf2eb;
+      background: #101a18;
+      --panel: #172321;
+      --panel-raised: #1d2b28;
+      --line: #354541;
+      --muted: #a4b2ac;
+      --lime: #d3ef75;
+      --cyan: #8ddbd0;
+      --coral: #ff9a79;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-width: 320px;
+      margin: 0;
+      background-image: linear-gradient(90deg, #ffffff06 1px, transparent 1px), linear-gradient(#ffffff06 1px, transparent 1px);
+      background-size: 44px 44px;
+    }
+    a { color: inherit; }
+    .shell { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+    header {
+      min-height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .brand-mark {
+      width: 35px;
+      height: 35px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--lime);
+      color: var(--lime);
+      font: bold 19px Georgia, serif;
+    }
+    .brand-name { font: 20px Georgia, "Times New Roman", serif; }
+    .brand-name span { color: var(--muted); font: 11px "Aptos", "Segoe UI", sans-serif; letter-spacing: 0; }
+    nav { display: flex; align-items: center; gap: 22px; color: var(--muted); font-size: 13px; }
+    nav a { text-decoration: none; }
+    nav a:hover, .text-link:hover { color: var(--lime); }
+    .eyebrow { color: var(--cyan); font-size: 11px; font-weight: 700; }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(340px, .85fr);
+      gap: 54px;
+      align-items: center;
+      padding: 70px 0 62px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 {
+      max-width: 670px;
+      margin: 14px 0 17px;
+      font: 400 52px/1.08 Georgia, "Times New Roman", serif;
+    }
+    h1 em { color: var(--lime); font-style: normal; }
+    .hero-copy { max-width: 570px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
+    .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 25px; }
+    .primary-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 43px;
+      padding: 0 16px;
+      background: var(--lime);
+      color: #16201a;
+      font-size: 13px;
+      font-weight: 750;
+      text-decoration: none;
+    }
+    .text-link { color: var(--cyan); font-size: 13px; text-decoration: none; }
+    .route-panel {
+      position: relative;
+      padding: 22px;
+      border: 1px solid var(--line);
+      background: linear-gradient(135deg, #1d2b28, #14201e 68%);
+    }
+    .route-panel::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--coral); }
+    .route-title { margin: 0 0 20px; color: var(--muted); font-size: 11px; font-weight: 700; }
+    .route-flow { display: grid; grid-template-columns: 1fr 30px 1.1fr; gap: 10px; align-items: center; }
+    .route-nodes { display: grid; gap: 9px; }
+    .node { padding: 11px 12px; border: 1px solid var(--line); background: #111b19; font-size: 12px; }
+    .node small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .node.gateway { border-color: #698078; color: var(--lime); }
+    .route-arrow { color: var(--coral); text-align: center; font-size: 22px; }
+    .route-bottom { margin: 15px 0 0; color: var(--muted); font-size: 11px; }
+    section { scroll-margin-top: 24px; }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 33px 0 16px; }
+    h2 { margin: 0; font: 24px Georgia, "Times New Roman", serif; }
+    .section-heading p { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+    .demo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .demo-card {
+      min-height: 205px;
+      display: flex;
+      flex-direction: column;
+      padding: 19px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      transition: border-color 140ms ease, transform 140ms ease;
+    }
+    .demo-card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .card-top { display: flex; justify-content: space-between; gap: 10px; color: var(--cyan); font-size: 10px; font-weight: 700; }
+    .card-index { color: var(--muted); font: 13px Georgia, serif; }
+    .demo-card h3 { margin: 19px 0 8px; font: 19px Georgia, "Times New Roman", serif; }
+    .demo-card p { margin: 0 0 18px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .demo-card a { display: flex; justify-content: space-between; align-items: center; margin-top: auto; color: var(--lime); font-size: 12px; font-weight: 700; text-decoration: none; }
+    .changes { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .change { display: grid; grid-template-columns: minmax(105px, .7fr) 1.6fr; gap: 18px; padding: 16px 12px 16px 0; border-bottom: 1px solid #35454188; }
+    .change:nth-child(odd) { margin-right: 22px; }
+    .change:nth-child(even) { padding-left: 22px; border-left: 1px solid var(--line); }
+    .change:last-child, .change:nth-last-child(2) { border-bottom: 0; }
+    .change strong { color: var(--coral); font-size: 12px; }
+    .change span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .change span b { color: #edf2eb; font-weight: 600; }
+    .verify {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 24px;
+      align-items: center;
+      margin: 30px 0 42px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      background: var(--panel-raised);
+    }
+    .verify h2 { font-size: 21px; }
+    .verify p { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+    code { color: var(--lime); font: 12px Consolas, monospace; }
+    .command { margin-top: 12px; overflow-wrap: anywhere; }
+    button {
+      min-height: 39px;
+      padding: 0 13px;
+      border: 1px solid #71815d;
+      background: #243126;
+      color: var(--lime);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #30402e; }
+    footer { display: flex; justify-content: space-between; gap: 16px; padding: 18px 0 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    .health { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+    .health-dot { width: 8px; height: 8px; border-radius: 50%; background: #86948e; }
+    .health-dot.ok { background: var(--lime); }
+    .health-dot.bad { background: var(--coral); }
+    @media (max-width: 800px) {
+      .hero { grid-template-columns: 1fr; gap: 30px; padding: 48px 0; }
+      .demo-grid { grid-template-columns: 1fr 1fr; }
+      .changes { grid-template-columns: 1fr; }
+      .change:nth-child(odd) { margin-right: 0; }
+      .change:nth-child(even) { padding-left: 0; border-left: 0; }
+      .change:nth-last-child(2) { border-bottom: 1px solid #35454188; }
+    }
+    @media (max-width: 560px) {
+      .shell { width: min(100% - 32px, 1180px); }
+      header { min-height: 66px; }
+      nav { gap: 13px; font-size: 11px; }
+      nav a:first-child { display: none; }
+      .brand-name { font-size: 18px; }
+      h1 { font-size: 39px; }
+      .demo-grid { grid-template-columns: 1fr; }
+      .demo-card { min-height: 175px; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+      .change { grid-template-columns: 105px 1fr; gap: 12px; }
+      .verify { grid-template-columns: 1fr; }
+      .verify button { justify-self: start; }
+      footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <a class="brand" href="/" aria-label="Vastra Demo Hub home">
+        <span class="brand-mark">V</span>
+        <span class="brand-name">Vastra <span>ENGINEERING DEMOS</span></span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#demos">Demos</a>
+        <a href="#changes">What changed</a>
+        <a href="#verification">Verification</a>
+        <a href="/docs">API docs</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div>
+          <div class="eyebrow">LEGACY ESTATE MODERNIZATION · LOCAL DEMO</div>
+          <h1 id="page-title">From legacy constraints to <em>dependable APIs.</em></h1>
+          <p class="hero-copy">Explore the original Vastra flows, try the versioned API, and see how pricing, stock, checkout, and operational visibility change along the way.</p>
+          <div class="hero-actions">
+            <a class="primary-link" href="#demos">Explore the demos <span aria-hidden="true">&nbsp;→</span></a>
+            <span class="health"><span id="health-dot" class="health-dot"></span><span id="health-label">Checking modern API</span></span>
+          </div>
+        </div>
+        <div class="route-panel" aria-label="Request routing overview">
+          <p class="route-title">ONE GATEWAY · THREE SERVICE SURFACES</p>
+          <div class="route-flow">
+            <div class="route-nodes">
+              <div class="node">Web / App<small>Store / Warehouse</small></div>
+              <div class="node gateway">Gateway<small>127.0.0.1:8080</small></div>
+            </div>
+            <div class="route-arrow" aria-hidden="true">→</div>
+            <div class="route-nodes">
+              <div class="node">Legacy monolith<small>/legacy/*</small></div>
+              <div class="node">Modern API v1<small>/v1/* · workbench</small></div>
+              <div class="node">Router API v2<small>/router-v2/*</small></div>
+            </div>
+          </div>
+          <p class="route-bottom">Use the legacy flow, established API, or router-based API side by side.</p>
+        </div>
+      </section>
+
+      <section id="demos" aria-labelledby="demos-title">
+        <div class="section-heading">
+          <div><h2 id="demos-title">Choose a demo</h2><p>Each route opens a live service in this local stack.</p></div>
+          <span class="eyebrow">START HERE</span>
+        </div>
+        <div class="demo-grid">
+          <article class="demo-card">
+            <div class="card-top"><span>MODERN API</span><span class="card-index">01</span></div>
+            <h3>API Workbench</h3>
+            <p>Exercise catalogue, unified pricing, stock events, audited overrides, checkout, and integration events.</p>
+            <a href="/ui/"><span>Open workbench</span><span aria-hidden="true">↗</span></a>
+          </article>
+          <article class="demo-card">
+            <div class="card-top"><span>LEGACY BEHAVIOR</span><span class="card-index">02</span></div>
+            <h3>Legacy Test UI</h3>
+            <p>Inspect the original product, channel pricing, and checkout flows that the modernization addresses.</p>
+            <a id="legacy-demo-link" href="/legacy/test-ui/"><span>Open legacy demo</span><span aria-hidden="true">↗</span></a>
+          </article>
+          <article class="demo-card">
+            <div class="card-top"><span>API CONTRACT</span><span class="card-index">03</span></div>
+            <h3>OpenAPI Reference</h3>
+            <p>Browse the live endpoint schemas and make requests against the running modern API.</p>
+            <a href="/docs"><span>Browse API docs</span><span aria-hidden="true">↗</span></a>
+          </article>
+          <article class="demo-card">
+            <div class="card-top"><span>ROUTER API V2</span><span class="card-index">04</span></div>
+            <h3>Router-based API</h3>
+            <p>Explore the separately deployed router version, planner workflow, and its own OpenAPI reference.</p>
+            <a id="router-api-link" href="/router-v2/docs"><span>Open Router API v2</span><span aria-hidden="true">↗</span></a>
+          </article>
+        </div>
+      </section>
+
+      <section id="changes" aria-labelledby="changes-title">
+        <div class="section-heading">
+          <div><h2 id="changes-title">What the modernization changes</h2><p>Concrete fixes you can exercise in the workbench.</p></div>
+        </div>
+        <div class="changes">
+          <div class="change"><strong>Channel pricing</strong><span><b>One pricing policy</b> returns consistent totals and a calculation breakdown.</span></div>
+          <div class="change"><strong>Stale stock</strong><span><b>Event-based stock ledger</b> deduplicates updates and reserves inventory for checkout.</span></div>
+          <div class="change"><strong>Unsafe retries</strong><span><b>Idempotent checkout</b> reuses completed results and prevents conflicting key reuse.</span></div>
+          <div class="change"><strong>Limited audit</strong><span><b>Audited overrides and outbox events</b> make operational changes visible to downstream systems.</span></div>
+        </div>
+      </section>
+
+      <section id="verification" class="verify" aria-labelledby="verification-title">
+        <div>
+          <h2 id="verification-title">Run the verification suite</h2>
+          <p>From the repository root in PowerShell, run all three project test suites.</p>
+          <div class="command"><code id="test-command">.\FDE_Project_Codebase\tools\run_week2_tests.ps1</code></div>
+        </div>
+        <button id="copy-command" type="button">Copy test command</button>
+      </section>
+    </main>
+
+    <footer>
+      <span>Vastra Demo Hub · Local learning and demo environment</span>
+      <a class="text-link" href="/v1/health">Service health ↗</a>
+    </footer>
+  </div>
+  <script>
+    const healthDot = document.getElementById("health-dot");
+    const healthLabel = document.getElementById("health-label");
+    const legacyDemoLink = document.getElementById("legacy-demo-link");
+    const routerApiLink = document.getElementById("router-api-link");
+    if (window.location.port === "8200") {
+      const legacyUrl = new URL("/test-ui/", window.location.href);
+      legacyUrl.port = "8000";
+      legacyDemoLink.href = legacyUrl.toString();
+      const routerApiUrl = new URL("/router-v2/docs", window.location.href);
+      routerApiUrl.port = "8300";
+      routerApiLink.href = routerApiUrl.toString();
+    }
+
+    fetch("/v1/health")
+      .then((response) => {
+        healthDot.classList.toggle("ok", response.ok);
+        healthDot.classList.toggle("bad", !response.ok);
+        healthLabel.textContent = response.ok ? "Modern API online" : "Modern API unavailable";
+      })
+      .catch(() => {
+        healthDot.classList.add("bad");
+        healthLabel.textContent = "Modern API unavailable";
+      });
+
+    document.getElementById("copy-command").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      try {
+        await navigator.clipboard.writeText(document.getElementById("test-command").textContent);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Select command to copy";
+      }
+      window.setTimeout(() => { button.textContent = "Copy test command"; }, 1800);
+    });
+  </script>
+</body>
+</html>

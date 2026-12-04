@@ -13,6 +13,7 @@ from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 from .db import connect, init_db
 
@@ -57,6 +58,11 @@ app.mount(
     StaticFiles(directory=Path(__file__).parent / "static", html=True),
     name="api-test-ui",
 )
+
+
+@app.get("/", include_in_schema=False)
+def demo_portal():
+    return FileResponse(Path(__file__).parent / "static" / "portal.html")
 
 ROLES = {
     "vastra-web": {"catalogue:read", "price:read", "checkout:create"},

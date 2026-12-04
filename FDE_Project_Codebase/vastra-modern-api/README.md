@@ -9,6 +9,10 @@ This repository is a local learning/demo implementation. It uses SQLite and demo
 production architecture described in the companion documents calls for PostgreSQL and
 OAuth2/OIDC.
 
+A second, router-based API version is deployed separately as **Router API v2**. It shares the
+modern API SQLite database and partner stubs, but uses its own `/router-v2/` URL namespace so the
+original API v1 routes remain unchanged.
+
 ## What is included
 
 | Component | Location | Purpose |
@@ -17,6 +21,8 @@ OAuth2/OIDC.
 | Legacy test page | `vastra-legacy-lab/app/static/index.html` | Browser controls for the old product, mobile price and checkout routes |
 | Partner stubs | `vastra-legacy-lab/app/partners/stubs.py` | Local courier and payment APIs used by both implementations |
 | Modern API | `vastra-modern-api/app/main.py` | Versioned REST endpoints and business rules |
+| Router API v2 | `vastra-modern-api/router_app.py`, `vastra-modern-api/routers/` | Separately deployed router-based catalogue, stock, checkout, admin, and planner routes |
+| Router service adapters | `vastra-modern-api/vastra_api/` | Existing database, role, pricing, stock, audit, and partner compatibility layer |
 | Modern API database | `vastra-modern-api/app/db.py` | API-owned schema and optional read-only bootstrap from the legacy SQLite database |
 | Modern API test page | `vastra-modern-api/app/static/index.html` | Read-only smoke checks and manual API requests |
 | API tests | `vastra-modern-api/tests/test_*.py` | Focused, independently runnable programs for each API behavior |
@@ -33,6 +39,7 @@ flowchart LR
     Gateway["NGINX gateway :8080"]
     Legacy["Legacy monolith :8000"]
     API["Vastra API v1 :8200"]
+    RouterAPI["Router API v2 :8300"]
     Partners["Partner stubs :8100"]
     LegacyDB["Legacy SQLite database"]
     ModernDB["API-owned SQLite database"]
@@ -41,6 +48,7 @@ flowchart LR
     Channels --> Gateway
     Gateway -->|"/legacy/*"| Legacy
     Gateway -->|"/v1/*"| API
+    Gateway -->|"/router-v2/*"| RouterAPI
     Channels -->|local direct access| Legacy
     Channels -->|local direct access| API
     Legacy --> Partners
@@ -48,18 +56,18 @@ flowchart LR
     API --> Partners
     API -->|read-only initial bootstrap| LegacyDB
     API --> ModernDB
+    RouterAPI --> ModernDB
     ModernDB -->|outbox via GET /v1/events| ERP
 ```
 
 In the container setup, NGINX is the local entry point on port 8080. It routes `/legacy/*` to the
-legacy monolith, `/v1/*` to the modern API, and exposes the modern workbench and docs. The Compose
-file at the repository root builds and runs all services with persistent SQLite volumes. For
-direct local development without containers, the services can also be run on ports 8000, 8100 and
-8200.
+legacy monolith, `/v1/*` to API v1, and `/router-v2/*` to the separately deployed router API v2.
+Compose builds and runs the services with persistent SQLite volumes. For direct local development
+without containers, the services run on ports 8000, 8100, 8200, and 8300.
 
 ## Functional flow
 
-Every modern request receives an `X-Request-ID` and `Server-Timing` response header. The API checks
+Every API v1 and Router API v2 request receives an `X-Request-ID` and `Server-Timing` response header. The APIs check
 the caller's demo API key and its role before running the endpoint. Catalogue and price requests
 read API-owned product data. Stock events, overrides and checkout persist changes in the modern
 database, and significant changes create outbox events for downstream consumers.
@@ -270,6 +278,8 @@ The NGINX gateway is available on port 8080:
 
 - API test workbench: `http://127.0.0.1:8080/ui/`
 - OpenAPI docs: `http://127.0.0.1:8080/docs`
+- Router API v2 docs: `http://127.0.0.1:8080/router-v2/docs`
+- Router API v2 planner page: `http://127.0.0.1:8080/router-v2/v1/planner/page`
 - API health: `http://127.0.0.1:8080/v1/health`
 - Legacy test page: `http://127.0.0.1:8080/legacy/test-ui/`
 
@@ -321,13 +331,27 @@ cd FDE_Project_Codebase\vastra-modern-api
 
 Direct local pages are at `http://127.0.0.1:8200/ui/` and `http://127.0.0.1:8200/docs`.
 
+Run the router-based API in a separate terminal to compare its route groups and planner workflow:
+
+```powershell
+cd FDE_Project_Codebase\vastra-modern-api
+..\..\.venv\Scripts\python.exe -m uvicorn router_app:app --host 127.0.0.1 --port 8300 --env-file ..\..\.env
+```
+
+Its direct docs and planner page are at `http://127.0.0.1:8300/router-v2/docs` and
+`http://127.0.0.1:8300/router-v2/v1/planner/page`. Generate P2 risk lists with
+`python -m vastra_p2 daily-list` before using the planner page. The current Kubernetes manifests
+deploy API v1 but do not yet include Router API v2.
+
 If `VASTRA_LEGACY_DB` is set, startup copies products and initial `stock_copy` quantities into the
 API database using a read-only connection to the legacy database. Existing API rows are preserved
 by `INSERT OR IGNORE`; re-seeding the legacy database will not automatically refresh API data.
 
 ## API reference
 
-All modern endpoints are under `/v1`. Except for health, requests require `X-API-Key`.
+API v1 endpoints are under `/v1`; Router API v2 endpoints are under `/router-v2/v1` through the
+gateway (or under the same prefix on port 8300). Except for health and documentation, requests
+require `X-API-Key`.
 
 | Method and path | Role | Purpose |
 |---|---|---|
@@ -349,6 +373,8 @@ Demo API keys and their role grants:
 | `vastra-pos` | Catalogue read, price read, stock write, override write, audit read, checkout create |
 | `vastra-warehouse` | Stock write |
 | `vastra-erp` | Events read |
+| `vastra-planner-key` | Planner list, decisions, and P2 mode control |
+| `dev-anita-key` | Local planner demo key with the default named user Anita |
 
 These are hard-coded, publicly known demo values in `app/main.py`; they are not production
 credentials and should not be exposed outside a trusted local environment.

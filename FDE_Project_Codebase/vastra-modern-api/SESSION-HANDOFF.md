@@ -1,26 +1,30 @@
-# Vastra API v1 — Session Handoff
+# Vastra Modern APIs — Session Handoff
 
-Updated: 2026-11-26
+Updated: 2026-12-04
 
 ## Week 2 automated tests
 
-The root README documents the Week 2 Step 4 runner:
+The root README documents the Week 2 test runner:
 `FDE_Project_Codebase/tools/run_week2_tests.ps1`. Run it from the repository root in Windows
-PowerShell. It runs pytest for the modern API, data platform, and ML P2 packages, saving
-timestamped logs and a summary under the root `Test results` folder.
+PowerShell. It runs pytest for the modern APIs, data platform, and ML P2 packages, saving
+timestamped logs and a summary under the root `Test results` folder. The legacy characterization
+suite is run separately from its project directory.
 
-Latest verified run: modern API **24 passed**, data platform **19 passed**, and ML P2 **8 passed**.
-The result logs are local test output and are not part of this handoff update.
+Latest verified totals: modern APIs **31 passed**, data platform **19 passed**, ML P2 **8 passed**,
+and legacy **8 passed**. The result logs are local test output under `Test results`.
 
 ## Goal and current state
 
-The workspace contains a runnable legacy ecommerce lab and a separate Vastra API v1 service.
-Modern APIs, both browser test pages, tests, comparison notes and a migration plan have been
-implemented. The legacy monolith and the modern API are intended to run beside each other so that
-the old and new behavior can be compared. A root `docker-compose.yml` now builds and runs the
-partner stub, legacy monolith, modern API, and NGINX gateway as a local container stack.
-An additional `FDE_Project_Codebase/kubernetes/local-stack.yaml` provides a local hands-on
-Kubernetes deployment with persistent claims and one replica per SQLite-backed API.
+The workspace contains the legacy ecommerce lab, the original modern API v1, and a separately
+deployable router-based API v2. Both modern APIs share the same SQLite database and partner stub,
+but v2 is isolated under `/router-v2/` so v1 paths and behavior remain intact. The root Compose
+stack now has five services: partner stub, legacy monolith, API v1, router API v2, and NGINX gateway.
+The landing page is served by API v1 at `/` and links to the legacy UI, v1 workbench/docs, v2 docs
+and planner page, modernization summary, health status, and test command.
+
+The Kubernetes manifests still deploy the original four-service stack (gateway, legacy, partners,
+API v1); Router API v2 has not yet been added to Kubernetes. The comprehensive run instructions
+are in the root [README](../../README.md), and API details are in [README.md](./README.md).
 
 The comprehensive setup and architecture guide is in [README.md](./README.md).
 
@@ -31,18 +35,25 @@ When the local services are running:
 | Service | Address |
 |---|---|
 | NGINX gateway | `http://127.0.0.1:8080` |
+| Demo hub / landing page through gateway | `http://127.0.0.1:8080/` |
 | Modern API workbench (through gateway) | `http://127.0.0.1:8080/ui/` |
 | Modern API docs (through gateway) | `http://127.0.0.1:8080/docs` |
+| Router API v2 docs (through gateway) | `http://127.0.0.1:8080/router-v2/docs` |
+| Router API v2 planner page (through gateway) | `http://127.0.0.1:8080/router-v2/v1/planner/page` |
 | Legacy test page (through gateway) | `http://127.0.0.1:8080/legacy/test-ui/` |
 | Partner stubs | `http://127.0.0.1:8100` |
 | Legacy monolith | `http://127.0.0.1:8000` |
 | Legacy browser test page | `http://127.0.0.1:8000/test-ui/` |
 | Modern API | `http://127.0.0.1:8200` |
+| Demo hub / landing page (direct) | `http://127.0.0.1:8200/` |
 | Modern API workbench | `http://127.0.0.1:8200/ui/` |
 | Modern OpenAPI docs | `http://127.0.0.1:8200/docs` |
+| Router API v2 | `http://127.0.0.1:8300` |
+| Router API v2 docs (direct) | `http://127.0.0.1:8300/router-v2/docs` |
+| Router API v2 planner page (direct) | `http://127.0.0.1:8300/router-v2/v1/planner/page` |
 
-Start the container stack from the repository root with
-`docker --context default compose up --build`; stop it with
+Start all five Compose services from the repository root with
+`docker --context default compose up --build -d`; stop them with
 `docker --context default compose down`. SQLite data is retained in named volumes.
 
 ## Implementation map
@@ -52,12 +63,17 @@ Start the container stack from the repository root with
 - `vastra-legacy-lab/tests/test_legacy_characterisation.py`: legacy characterization and UI checks.
 - `vastra-modern-api/app/main.py`: modern API routes, pricing, access roles, stock movements, overrides, outbox, checkout.
 - `vastra-modern-api/app/db.py`: API schema and initial read-only bootstrap from legacy SQLite.
+- `vastra-modern-api/app/static/portal.html`: demo hub with legacy, API v1, and Router API v2 navigation, health status, change summary, and test command.
+- `vastra-modern-api/router_app.py`: separate Router API v2 FastAPI entrypoint, docs, request context, and startup.
+- `vastra-modern-api/routers/`: catalogue/pricing, checkout, planner, stock/admin, audit, and integration route groups.
+- `vastra-modern-api/vastra_api/`: compatibility adapters that bind router handlers to the existing SQLite schema, demo auth keys, pricing, stock, audit, and partner stubs.
+- `vastra-modern-api/tests/test_router_api.py`: Router API v2 route, auth, checkout idempotency, stock deduplication, and override/audit tests.
 - `vastra-modern-api/app/static/index.html`: modern browser test workbench and smoke tests.
-- `docker-compose.yml`: local four-service container stack, health checks, and persistent database volumes.
+- `docker-compose.yml`: local five-service container stack, health checks, shared modern database, and persistent volumes.
 - `kubernetes/local-stack.yaml`: namespace-scoped deployments, services, health probes, config maps, and persistent claims for a local Kubernetes cluster.
 - `kubernetes/load-images.ps1`: builds the local app images and imports them into Docker Desktop Kubernetes containerd.
-- `vastra-legacy-lab/Dockerfile`, `vastra-modern-api/Dockerfile`: images for the legacy/partner services and modern API.
-- `gateway/nginx.conf`: NGINX routing for legacy paths, versioned API paths, test UI, docs, and gateway health.
+- `vastra-legacy-lab/Dockerfile`, `vastra-modern-api/Dockerfile`: images for the legacy/partner services and both modern APIs.
+- `gateway/nginx.conf`: NGINX routes `/legacy/`, `/v1/`, `/ui/`, and `/router-v2/`, plus docs and health.
 - `.env.example` and root `.gitignore`: local partner tuning template and exclusion of local environment/bytecode files.
 - `vastra-modern-api/tests/conftest.py`: shared isolated product/database fixture for focused API tests.
 - `vastra-modern-api/tests/test_*.py`: separate test programs for health, UI, catalogue, pricing, stock, overrides, outbox, and checkout.
@@ -68,27 +84,13 @@ Start the container stack from the repository root with
 
 ## Validation completed
 
-- Modern API test suite: **24 passed** (including channel pricing, stock retries, audit, outbox, checkout concurrency/restart recovery and UI).
-- Checkout idempotency hardening adds persisted request claims, concurrent duplicate rejection, payload mismatch rejection, completed-result replay after database reinitialization, and safe rejection of stale in-progress attempts.
-- Legacy characterization suite after adding the legacy UI: **8 passed**.
-- Modern UI was opened in the integrated browser; read-only smoke tests passed **3/3**.
-- Legacy product and app-price controls were exercised in the browser and returned HTTP 200.
-- Legacy `/` route was confirmed to return a service/endpoints list instead of a 404.
-- Modern checkout was previously exercised against local partner stubs and a repeated request with
-  the same completed idempotency key returned the original order.
-- Local Docker Compose deployment was built and started. All four services (NGINX, legacy,
-  partners, modern API) reported healthy. Through NGINX, gateway/API health, modern UI/docs,
-  legacy UI/product/pricing, and a successful paid checkout were smoke-tested.
-- In this Windows environment the `desktop-linux` context returned an engine error; the working
-  `default` context was used for compose commands.
-- Docker Desktop Kubernetes is available on the `docker-desktop` kubectl context. The Kubernetes
-  manifests provide partner, legacy, modern API, and NGINX Deployments, readiness/liveness probes,
-  persistent SQLite claims, and one replica per API.
-- Built-in Docker images are separate from Docker Desktop Kubernetes' containerd cache. The image
-  helper imports images into the control-plane node and removes its temporary privileged debug pod;
-  app workloads are pinned to that node. The four Kubernetes Deployments became healthy, both UIs,
-  docs, health and legacy paths returned HTTP 200 through a port-forward, and modern checkout
-  completed as paid. Port-forward used local port 8081 because Compose already uses 8080.
+- Latest full run: modern API and Router API v2 **31 passed**, data platform **19 passed**, ML P2 **8 passed**, and legacy characterization **8 passed**.
+- Router-specific coverage includes docs/health, catalogue auth and response, idempotent checkout replay, stock-event deduplication, and audited store override pricing.
+- Direct browser preview confirmed the demo hub at `http://127.0.0.1:8200/`, its Router API v2 card targeting port 8300, and Swagger at `http://127.0.0.1:8300/router-v2/docs`.
+- The direct legacy UI at `http://127.0.0.1:8000/test-ui/` and partner stub at port 8100 were also running during local preview.
+- `docker compose config --quiet` and `git diff --check` passed.
+- Docker's Linux engine named pipe was unavailable during the latest session, so the five-service Compose stack and gateway route on port 8080 were not live-tested in this session. The direct services were started instead.
+- Kubernetes manifests currently deploy the original four-service stack only; Router API v2 has not been added to the Kubernetes deployment.
 
 ## Design section 2.3: pricing example and proof
 
@@ -131,7 +133,9 @@ exact numbers. More detail is in [LEGACY-VS-MODERN.md](./LEGACY-VS-MODERN.md).
 
 ## Suggested next continuation steps
 
-- Re-run both test commands from the README after any changes.
+- Decide whether Router API v2 should also be added to Kubernetes; Compose and direct-local modes already include it.
+- Keep the API v1 and Router API v2 schemas, auth grants, and persistence behavior aligned as the v2 route groups evolve.
+- Re-run the root test runner and separate legacy suite after changes; current totals are recorded above.
 - Define and implement an operator reconciliation workflow for persisted in-progress checkouts.
 - Decide and verify the real payment provider's idempotency and payment-status lookup behavior
   before attempting automated recovery.
@@ -155,13 +159,14 @@ defects).
 | Program | Cases covered |
 |---|---|
 | `test_service_health.py` | Health endpoint returns service status |
-| `test_api_workbench.py` | Static browser test workbench is served |
+| `test_api_workbench.py` | Landing page and browser test workbench are served; demo links are present |
 | `test_catalogue_api.py` | API-key requirement, product response, ETag and cache headers |
 | `test_pricing_policy.py` | Exact documented sale/coupon/member breakdown is consistent for web/app/POS; quantity total; price role |
 | `test_stock_ledger.py` | Stock update, duplicate event retry, negative inventory rejection, role enforcement |
 | `test_price_overrides.py` | Named audit, store-scoped override, default price unaffected, role enforcement |
 | `test_outbox_events.py` | Stock update produces integration event; ERP role required |
 | `test_checkout.py` | Idempotency key validation, completed retry, concurrent retry rejection, restart persistence, mismatched/stale key rejection, oversell rejection, successful order outbox event, payment failure stock release, courier fallback |
+| `test_router_api.py` | Router-v2 docs/health, catalogue auth, checkout idempotency, stock deduplication, store override and audit |
 | Legacy `test_legacy_characterisation.py` | Legacy channel pricing differences and timezone defect, root/test-page routes, sequential checkout trace, stale stock copy and duplicate payment behavior |
 
 Run the complete modern suite or an individual test program from the repository root, using the
@@ -172,6 +177,7 @@ cd FDE_Project_Codebase\vastra-modern-api
 ..\..\.venv\Scripts\python.exe -m pytest -q tests
 ..\..\.venv\Scripts\python.exe -m pytest -q tests\test_service_health.py
 ..\..\.venv\Scripts\python.exe -m pytest -q tests\test_api_workbench.py
+..\..\.venv\Scripts\python.exe -m pytest -q tests\test_router_api.py
 ..\..\.venv\Scripts\python.exe -m pytest -q tests\test_catalogue_api.py
 ..\..\.venv\Scripts\python.exe -m pytest -q tests\test_pricing_policy.py
 ..\..\.venv\Scripts\python.exe -m pytest -q tests\test_stock_ledger.py
@@ -183,6 +189,6 @@ cd ..\vastra-legacy-lab
 ..\..\.venv\Scripts\python.exe -m pytest -q tests\test_legacy_characterisation.py
 ```
 
-Most recently verified totals: modern **24 passed** and legacy **8 passed**. Pytest reports
-FastAPI/Starlette deprecation warnings for the current startup hook and dependency alias; these
-warnings do not fail the tests.
+Most recently verified totals: modern APIs **31 passed**, data platform **19 passed**, ML P2 **8 passed**,
+and legacy **8 passed**. Pytest reports existing FastAPI/Starlette and pandas deprecation warnings;
+they do not fail the tests.

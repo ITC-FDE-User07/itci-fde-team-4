@@ -59,6 +59,32 @@ services:
     expose:
       - "8200"
 
+  router-api:
+    build:
+      context: ./FDE_Project_Codebase/vastra-modern-api
+    command: ["uvicorn", "router_app:app", "--host", "0.0.0.0", "--port", "8300"]
+    environment:
+      VASTRA_PARTNERS_URL: http://partners:8100
+      VASTRA_LEGACY_DB: /legacy-data/vastra_legacy.db
+      P2_RISK_DIR: /app/p2-risk-lists
+    volumes:
+      - modern-data:/app/data
+      - legacy-data:/legacy-data:ro
+      - ./FDE_Project_Codebase/vastra-ml-p2/out/risk_lists:/app/p2-risk-lists:ro
+    depends_on:
+      legacy:
+        condition: service_healthy
+      partners:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8300/router-v2/health').read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    expose:
+      - "8300"
+
   gateway:
     image: nginx:1.27-alpine
     ports:
@@ -69,6 +95,8 @@ services:
       legacy:
         condition: service_healthy
       modern-api:
+        condition: service_healthy
+      router-api:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null || exit 1"]
